@@ -1,0 +1,68 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust iOS target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-ios-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build mystify-ios staticlib for iOS (arm64)
+        run: |
+          cargo build --release --target aarch64-apple-ios -p mystify-ios
+          mkdir -p ios/lib
+          cp target/aarch64-apple-ios/release/libmystify_ios.a ios/lib/libmystify_ios.a
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        working-directory: ios
+        run: |
+          xcodebuild \
+            -project Mystify.xcodeproj \
+            -scheme Mystify \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            BUILD_DIR=build \
+            build
+
+      - name: Package Mystify.ipa
+        working-directory: ios
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Mystify.app Payload/Mystify.app
+          zip -r -y Mystify.ipa Payload
+
+      - name: Upload Mystify.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mystify-iOS-unsigned
+          path: ios/Mystify.ipa
