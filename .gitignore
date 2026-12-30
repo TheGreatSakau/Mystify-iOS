@@ -1,0 +1,7 @@
+/target/
+/dist/
+/ios/Mystify.xcodeproj/
+/ios/lib/
+/ios/build/
+/ios/Payload/
+/ios/Mystify.ipa

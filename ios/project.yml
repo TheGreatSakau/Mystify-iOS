@@ -1,0 +1,48 @@
+name: Mystify
+options:
+  bundleIdPrefix: com.mystify
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_OBJC_BRIDGING_HEADER: Mystify/Mystify-Bridging-Header.h
+    HEADER_SEARCH_PATHS:
+      - $(inherited)
+      - $(PROJECT_DIR)/../crates/mystify-ios/include
+    LIBRARY_SEARCH_PATHS:
+      - $(inherited)
+      - $(PROJECT_DIR)/lib
+    OTHER_LDFLAGS:
+      - $(inherited)
+      - -lmystify_ios
+      - -framework AudioToolbox
+      - -framework CoreAudio
+      - -framework AVFoundation
+      - -framework Security
+      - -framework SystemConfiguration
+      - -lc++
+targets:
+  Mystify:
+    type: application
+    platform: iOS
+    sources:
+      - path: Mystify
+    info:
+      path: Mystify/Info.plist
+      properties:
+        CFBundleDisplayName: Mystify
+        CFBundleShortVersionString: "0.9.8"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mystify.ios
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""

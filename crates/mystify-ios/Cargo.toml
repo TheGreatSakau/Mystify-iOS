@@ -1,0 +1,16 @@
+[package]
+name = "mystify-ios"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "mystify_ios"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+mystify-core = { path = "../mystify-core" }
+mystify-player = { path = "../mystify-player" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
