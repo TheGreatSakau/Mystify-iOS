@@ -6,6 +6,7 @@ members = [
     "crates/mystify-audio",
     "crates/mystify-player",
     "crates/mystify-ios",
+    "crates/mystify-android",
     "crates/mystify",
 ]
 
