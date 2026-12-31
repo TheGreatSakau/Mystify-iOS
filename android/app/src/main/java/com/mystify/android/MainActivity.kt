@@ -46,12 +46,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dataDir = filesDir.absolutePath
-        val initialLoggedIn = MystifyBridge.nativeInit(dataDir)
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    MystifyAppScreen(initialLoggedIn = initialLoggedIn)
+                    MystifyAppScreen(dataDir = dataDir)
                 }
             }
         }
@@ -59,29 +58,73 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MystifyAppScreen(initialLoggedIn: Boolean) {
-    var loggedIn by remember { mutableStateOf(initialLoggedIn) }
-    var playerState by remember { mutableStateOf(PlayerUiState(loggedIn = initialLoggedIn)) }
+fun MystifyAppScreen(dataDir: String) {
+    var ready by remember { mutableStateOf(false) }
+    var initError by remember { mutableStateOf<String?>(null) }
+    var loggedIn by remember { mutableStateOf(false) }
+    var playerState by remember { mutableStateOf(PlayerUiState()) }
 
-    LaunchedEffect(loggedIn) {
+    LaunchedEffect(dataDir) {
+        val result = withContext(Dispatchers.IO) {
+            if (!MystifyBridge.ensureLoaded()) {
+                Result.failure<Boolean>(UnsatisfiedLinkError(MystifyBridge.loadError ?: "Failed to load native library"))
+            } else {
+                runCatching { MystifyBridge.nativeInit(dataDir) }
+            }
+        }
+        result.onSuccess { isLi ->
+            loggedIn = isLi
+            playerState = PlayerUiState(loggedIn = isLi)
+            ready = true
+        }.onFailure { err ->
+            initError = err.message ?: err.toString()
+        }
+    }
+
+    LaunchedEffect(ready, loggedIn) {
+        if (!ready) return@LaunchedEffect
         while (true) {
-            val raw = withContext(Dispatchers.IO) { MystifyBridge.nativePlayerState() }
-            runCatching {
-                val obj = JSONObject(raw)
-                val isLi = obj.optBoolean("logged_in", false)
-                val now = obj.optJSONObject("now_playing")
-                loggedIn = isLi
-                playerState = PlayerUiState(
-                    loggedIn = isLi,
-                    playing = obj.optBoolean("playing", false),
-                    title = now?.optString("title", "") ?: "",
-                    artistNames = now?.optString("artist_names", "") ?: "",
-                    positionMs = obj.optLong("position_ms", 0),
-                    durationMs = obj.optLong("duration_ms", 0)
-                )
+            val raw = withContext(Dispatchers.IO) {
+                runCatching { MystifyBridge.nativePlayerState() }.getOrNull()
+            }
+            if (raw != null) {
+                runCatching {
+                    val obj = JSONObject(raw)
+                    val isLi = obj.optBoolean("logged_in", false)
+                    val now = obj.optJSONObject("now_playing")
+                    loggedIn = isLi
+                    playerState = PlayerUiState(
+                        loggedIn = isLi,
+                        playing = obj.optBoolean("playing", false),
+                        title = now?.optString("title", "") ?: "",
+                        artistNames = now?.optString("artist_names", "") ?: "",
+                        positionMs = obj.optLong("position_ms", 0),
+                        durationMs = obj.optLong("duration_ms", 0)
+                    )
+                }
             }
             delay(400)
         }
+    }
+
+    if (initError != null) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text("Mystify failed to start", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text(initError!!, color = MaterialTheme.colorScheme.error)
+        }
+        return
+    }
+
+    if (!ready) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
     }
 
     if (loggedIn) {

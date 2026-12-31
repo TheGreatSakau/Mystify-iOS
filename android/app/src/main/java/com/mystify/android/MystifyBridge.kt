@@ -1,8 +1,24 @@
 package com.mystify.android
 
 object MystifyBridge {
-    init {
-        System.loadLibrary("mystify_android")
+    @Volatile
+    var loadError: String? = null
+        private set
+
+    @Volatile
+    private var loaded: Boolean = false
+
+    fun ensureLoaded(): Boolean {
+        if (loaded) return true
+        return try {
+            System.loadLibrary("mystify_android")
+            loaded = true
+            loadError = null
+            true
+        } catch (t: Throwable) {
+            loadError = t.message ?: t.toString()
+            false
+        }
     }
 
     external fun nativeInit(dataDir: String): Boolean
